@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sippy - Firebase Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .grid-input-row input {
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 0.375rem;
+      width: 100%;
+      font-size: 1rem;
+    }
+    .grid-input-row input[disabled] {
+      background-color: #f3f4f6;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center justify-center min-h-screen p-4">
+
+  <h1 class="text-4xl font-bold text-gray-800 mb-8 rounded-lg p-4 bg-white shadow-lg">Sippy Drink Manager</h1>
+
+  <!-- Add Drink Form -->
+  <div class="bg-white p-6 rounded-lg shadow-md w-full max-w-4xl mb-8">
+    <h2 class="text-2xl font-semibold text-gray-700 mb-4">Add New Drink</h2>
+    <form id="drinkForm" class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+      <div class="md:col-span-1">
+        <label for="newFlavorName" class="block text-gray-700 text-sm font-bold mb-2">Flavor Name</label>
+        <input type="text" id="newFlavorName" placeholder="e.g., Orange Juice" required
+          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-lg"/>
+      </div>
+      <div class="md:col-span-1">
+        <label for="newIngredients" class="block text-gray-700 text-sm font-bold mb-2">Ingredients</label>
+        <input type="text" id="newIngredients" placeholder="e.g., Water, Sugar, Orange Concentrate"
+          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-lg"/>
+      </div>
+      <div class="md:col-span-1">
+        <label for="newQuantity" class="block text-gray-700 text-sm font-bold mb-2">Quantity per Bottle</label>
+        <input type="text" id="newQuantity" placeholder="e.g., 500ml"
+          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-lg"/>
+      </div>
+      <div class="md:col-span-1">
+        <label for="newNotes" class="block text-gray-700 text-sm font-bold mb-2">Notes</label>
+        <input type="text" id="newNotes" placeholder="e.g., Best served chilled"
+          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-lg"/>
+      </div>
+      <div class="md:col-span-1 flex justify-end items-end">
+        <button type="submit"
+          class="w-full md:w-auto bg-gradient-to-r from-green-500 to-green-600 text-white font-semibold py-2 px-4 rounded-md hover:from-green-600 hover:to-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition duration-200 text-lg shadow-md">
+          Add Drink
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Drinks List -->
+  <div class="bg-white p-6 rounded-lg shadow-md w-full max-w-4xl">
+    <h2 class="text-2xl font-semibold text-gray-700 mb-4">Current Drinks</h2>
+    <div id="drinkListContainer">
+      <div class="grid grid-cols-5 gap-4 font-bold text-gray-700 border-b-2 border-gray-300 pb-2 mb-2">
+        <div>Flavor Name</div>
+        <div>Ingredients</div>
+        <div>Quantity per Bottle</div>
+        <div>Notes</div>
+        <div class="text-center">Actions</div>
+      </div>
+      <div id="drinkList" class="divide-y divide-gray-200"></div>
+    </div>
+  </div>
+
+  <!-- Message Box -->
+  <div id="messageBox" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center z-50">
+    <div class="bg-white p-6 rounded-lg shadow-lg max-w-sm mx-auto text-center">
+      <p id="messageBoxText" class="text-gray-800 text-lg mb-4"></p>
+      <div id="messageBoxButtons" class="flex justify-center space-x-4">
+        <button id="messageBoxConfirmBtn" class="hidden bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600">Confirm</button>
+        <button id="messageBoxCancelBtn" class="hidden bg-gray-300 text-gray-800 px-4 py-2 rounded-md hover:bg-gray-400">Cancel</button>
+        <button id="messageBoxOkBtn" class="hidden bg-blue-500 text-white px-4 py-2 rounded-md hover:bg-blue-600">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAvzef_h6OA09OH0kxYiDNefa76loNibHo",
+      authDomain: "sippy-b5acd.firebaseapp.com",
+      projectId: "sippy-b5acd",
+      storageBucket: "sippy-b5acd.firebasestorage.app",
+      messagingSenderId: "539928214841",
+      appId: "1:539928214841:web:47de5e0271373525c17ce8"
+    };
+
+    const appId = "sippy-demo";
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+    let userId = null;
+
+    async function authenticateUser() {
+      try {
+        await signInAnonymously(auth);
+        userId = auth.currentUser?.uid || crypto.randomUUID();
+      } catch (error) {
+        console.error("Auth error:", error);
+        userId = crypto.randomUUID();
+      }
+    }
+
+    const drinkForm = document.getElementById('drinkForm');
+    const drinkList = document.getElementById('drinkList');
+    const messageBox = document.getElementById('messageBox');
+    const messageBoxText = document.getElementById('messageBoxText');
+    const messageBoxConfirmBtn = document.getElementById('messageBoxConfirmBtn');
+    const messageBoxCancelBtn = document.getElementById('messageBoxCancelBtn');
+    const messageBoxOkBtn = document.getElementById('messageBoxOkBtn');
+
+    function showMessageBox(message, isConfirm = false) {
+      return new Promise((resolve) => {
+        messageBoxText.textContent = message;
+        messageBox.classList.remove('hidden');
+        messageBoxOkBtn.classList.add('hidden');
+        messageBoxConfirmBtn.classList.add('hidden');
+        messageBoxCancelBtn.classList.add('hidden');
+        let confirmHandler, cancelHandler, okHandler;
+        if (isConfirm) {
+          messageBoxConfirmBtn.classList.remove('hidden');
+          messageBoxCancelBtn.classList.remove('hidden');
+          confirmHandler = () => { messageBox.classList.add('hidden'); resolve(true); };
+          cancelHandler = () => { messageBox.classList.add('hidden'); resolve(false); };
+          messageBoxConfirmBtn.onclick = confirmHandler;
+          messageBoxCancelBtn.onclick = cancelHandler;
+        } else {
+          messageBoxOkBtn.classList.remove('hidden');
+          okHandler = () => { messageBox.classList.add('hidden'); resolve(true); };
+          messageBoxOkBtn.onclick = okHandler;
+        }
+      });
+    }
+
+    drinkForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const flavorName = document.getElementById('newFlavorName').value.trim();
+      const ingredients = document.getElementById('newIngredients').value.trim();
+      const quantity = document.getElementById('newQuantity').value.trim();
+      const notes = document.getElementById('newNotes').value.trim();
+      if (!flavorName) return showMessageBox('Flavor Name is required.');
+      const drinksRef = collection(db, `artifacts/${appId}/public/data/drinks`);
+      await addDoc(drinksRef, { flavorName, ingredients, quantity, notes, createdAt: new Date() });
+      e.target.reset();
+    });
+
+    async function updateDrink(docId, updatedData) {
+      const drinkRef = doc(db, `artifacts/${appId}/public/data/drinks`, docId);
+      await updateDoc(drinkRef, updatedData);
+    }
+
+    async function deleteDrink(docId) {
+      if (await showMessageBox('Delete this drink?', true)) {
+        const drinkRef = doc(db, `artifacts/${appId}/public/data/drinks`, docId);
+        await deleteDoc(drinkRef);
+      }
+    }
+
+    function renderDrinkItem(drink, docId) {
+      const row = document.createElement('div');
+      row.className = 'grid grid-cols-5 gap-4 py-3 px-2 items-center bg-gray-50 hover:bg-gray-100 rounded-md mb-2 shadow-sm grid-input-row';
+      ['flavorName', 'ingredients', 'quantity', 'notes'].forEach(field => {
+        const input = document.createElement('input');
+        input.value = drink[field] || '';
+        input.disabled = true;
+        row.appendChild(Object.assign(document.createElement('div'), { appendChild: input }));
+      });
+      const actions = document.createElement('div');
+      const editBtn = document.createElement('button');
+      editBtn.textContent = 'Edit';
+      editBtn.className = 'bg-blue-500 text-white px-3 py-1 rounded-md hover:bg-blue-600';
+      const delBtn = document.createElement('button');
+      delBtn.textContent = 'Delete';
+      delBtn.className = 'bg-red-500 text-white px-3 py-1 rounded-md hover:bg-red-600';
+      actions.append(editBtn, delBtn);
+      row.appendChild(actions);
+      drinkList.appendChild(row);
+      let editing = false;
+      editBtn.onclick = async () => {
+        if (editing) {
+          const updated = {};
+          row.querySelectorAll('input').forEach((inp, i) => {
+            updated[['flavorName', 'ingredients', 'quantity', 'notes'][i]] = inp.value.trim();
+            inp.disabled = true;
+          });
+          await updateDrink(docId, updated);
+          editBtn.textContent = 'Edit';
+          editing = false;
+        } else {
+          row.querySelectorAll('input').forEach(inp => inp.disabled = false);
+          editBtn.textContent = 'Save';
+          editing = true;
+        }
+      };
+      delBtn.onclick = () => deleteDrink(docId);
+    }
+
+    function setupRealtimeListener() {
+      const drinksRef = collection(db, `artifacts/${appId}/public/data/drinks`);
+      onSnapshot(drinksRef, snapshot => {
+        drinkList.innerHTML = '';
+        if (snapshot.empty) {
+          drinkList.innerHTML = '<div class="col-span-5 text-center text-gray-500 italic">No drinks added yet.</div>';
+        } else {
+          snapshot.forEach(docSnap => renderDrinkItem(docSnap.data(), docSnap.id));
+        }
+      });
+    }
+
+    window.onload = async () => {
+      await authenticateUser();
+      setupRealtimeListener();
+    };
+  </script>
+</body>
+</html>
